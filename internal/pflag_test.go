@@ -182,3 +182,111 @@ func TestPFlagReceptor(t *testing.T) {
 	}
 
 }
+
+func TestPFlagGetReceptor_PreservesIgnoredAndUnexportedFields(t *testing.T) {
+	type T struct {
+		Set       string   `name:"set" default:"def"`
+		NoName    int
+		Ignored   string   `name:"-"`
+		IgnoredSl []string `name:"-"`
+		hidden    string
+	}
+
+	fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	typ, err := internal.NewType(T{}, "")
+	assert.NoError(t, err)
+	assert.NoError(t, typ.Accept(internal.PFlagSetReceptor(fs)))
+	assert.NoError(t, fs.Parse([]string{"--set", "updated"}))
+
+	got := T{
+		NoName:    42,
+		Ignored:   "keep",
+		IgnoredSl: []string{"x"},
+		hidden:    "secret",
+	}
+	r, err := internal.PFlagGetReceptor(&got, fs, nil, nil)
+	assert.NoError(t, err)
+	assert.NoError(t, typ.Accept(r))
+
+	assert.Equal(t, "updated", got.Set)
+	assert.Equal(t, 42, got.NoName)
+	assert.Equal(t, "keep", got.Ignored)
+	assert.Equal(t, []string{"x"}, got.IgnoredSl)
+	assert.Equal(t, "secret", got.hidden)
+}
+
+func TestCountTag_TypesAndErrors(t *testing.T) {
+	t.Run("uint and signed count flags", func(t *testing.T) {
+		type T struct {
+			VInt   int    `name:"vi" short:"i" count:"true"`
+			VUint  uint   `name:"vu" short:"u" count:"true"`
+			VUint8 uint8  `name:"vb" short:"b" count:"true"`
+		}
+		fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+		typ, err := internal.NewType(T{}, "")
+		assert.NoError(t, err)
+		assert.NoError(t, typ.Accept(internal.PFlagSetReceptor(fs)))
+		assert.NoError(t, fs.Parse([]string{"-i", "-i", "-u", "-u", "-u", "-b"}))
+
+		var got T
+		r, err := internal.PFlagGetReceptor(&got, fs, nil, nil)
+		assert.NoError(t, err)
+		assert.NoError(t, typ.Accept(r))
+		assert.Equal(t, 2, got.VInt)
+		assert.Equal(t, uint(3), got.VUint)
+		assert.Equal(t, uint8(1), got.VUint8)
+	})
+
+	t.Run("uint count default and negative/overflow errors", func(t *testing.T) {
+		type GoodUint struct {
+			V uint8 `name:"v" default:"5" count:"true"`
+		}
+		var good GoodUint
+		r, err := internal.DefaultReceptor(&good, nil, nil)
+		assert.NoError(t, err)
+		typ, err := internal.NewType(good, "")
+		assert.NoError(t, err)
+		assert.NoError(t, typ.Accept(r))
+		assert.Equal(t, uint8(5), good.V)
+
+		type NegUint struct {
+			V uint `name:"v" default:"-1" count:"true"`
+		}
+		var neg NegUint
+		r, err = internal.DefaultReceptor(&neg, nil, nil)
+		assert.NoError(t, err)
+		typ, err = internal.NewType(neg, "")
+		assert.NoError(t, err)
+		err = typ.Accept(r)
+		assert.ErrorIs(t, err, internal.ErrStructConfig)
+
+		type OverflowInt8 struct {
+			V int8 `name:"v" default:"200" count:"true"`
+		}
+		var ov OverflowInt8
+		r, err = internal.DefaultReceptor(&ov, nil, nil)
+		assert.NoError(t, err)
+		typ, err = internal.NewType(ov, "")
+		assert.NoError(t, err)
+		err = typ.Accept(r)
+		assert.ErrorIs(t, err, internal.ErrStructConfig)
+	})
+
+	t.Run("unsupported kind with count tag returns error without panic", func(t *testing.T) {
+		type Bad struct {
+			S string `name:"s" default:"1" count:"true"`
+		}
+		var b Bad
+		typ, err := internal.NewType(b, "")
+		assert.NoError(t, err)
+
+		fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+		err = typ.Accept(internal.PFlagSetReceptor(fs))
+		assert.ErrorIs(t, err, internal.ErrStructConfig)
+
+		r, err := internal.DefaultReceptor(&b, nil, nil)
+		assert.NoError(t, err)
+		err = typ.Accept(r)
+		assert.ErrorIs(t, err, internal.ErrStructConfig)
+	})
+}

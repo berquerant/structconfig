@@ -8,8 +8,9 @@ import (
 // SetReceptor returns a new PairsReceptor to set value to ptr.
 //
 // ptr should be a pointer of struct.
-// get should return a value to be set; false means not found.
-// converter should convert result of get().
+// get returns the raw string value to parse, or [ErrSkipParse] to skip the field
+// or [ErrParseAsDefault] to set the zero value.
+// converter converts the result of get().
 //
 // You can customize how unsupported field values are set by anyCallback,
 // if nil, disable this feature.
@@ -56,11 +57,14 @@ func SetTypedReceptor(
 	onSet func(StructField, any),
 ) (*DefaultTypedReceptor, error) {
 	typ := reflect.TypeOf(ptr)
-	if !(typ.Kind() == reflect.Pointer && typ.Elem().Kind() == reflect.Struct) {
+	if typ == nil || typ.Kind() != reflect.Pointer || typ.Elem().Kind() != reflect.Struct {
 		return nil, JoinErrors(ErrNotStructPointer)
 	}
 
 	v := reflect.ValueOf(ptr)
+	if v.IsNil() {
+		return nil, JoinErrors(ErrNotStructPointer)
+	}
 	fv := func(s StructField) reflect.Value {
 		return v.Elem().FieldByName(s.Name())
 	}
@@ -123,7 +127,28 @@ func SetTypedReceptor(
 		StringSliceFunc:  func(s StructField, v []string) error { return setAnyVal(s, v) },
 		DurationFunc:     func(s StructField, v time.Duration) error { return setInt(s, int64(v), v) },
 		TimeFunc:         func(s StructField, v time.Time) error { return setAnyVal(s, v) },
-		CountFunc:        func(s StructField, v int) error { return setInt(s, int64(v), v) },
+		CountFunc: func(s StructField, v int) error {
+			f := fv(s)
+			switch f.Kind() {
+			case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+				x := int64(v)
+				if f.OverflowInt(x) {
+					return Errorf("count value %d overflows field %s of type %s", v, s.Name(), s.RType())
+				}
+				return setInt(s, x, v)
+			case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+				if v < 0 {
+					return Errorf("count value %d cannot be negative for field %s of type %s", v, s.Name(), s.RType())
+				}
+				x := uint64(v)
+				if f.OverflowUint(x) {
+					return Errorf("count value %d overflows field %s of type %s", v, s.Name(), s.RType())
+				}
+				return setUint(s, x, x)
+			default:
+				return Errorf("count tag is not supported for field %s of kind %s", s.Name(), s.Kind())
+			}
+		},
 		AnyFunc: func(s StructField, v string) error {
 			if anyCallback == nil {
 				return nil

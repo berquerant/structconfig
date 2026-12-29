@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"errors"
 	"log/slog"
 	"reflect"
 	"time"
@@ -35,7 +34,7 @@ func PFlagGetReceptor(
 			}
 			return name, nil
 		}
-		return "", ErrParseAsDefault
+		return "", ErrSkipParse
 	}
 
 	var onSet func(StructField, any)
@@ -51,7 +50,7 @@ func PFlagGetReceptor(
 				slog.String("field", s.Name()),
 				slog.String("source", source),
 				slog.String("flag", info.flagName),
-				slog.Any("value", v),
+				slog.Any("value", logValue(s, v)),
 				slog.Bool("changed", info.changed),
 			)
 		}
@@ -70,9 +69,6 @@ func PFlagGetReceptor(
 		func(s StructField) ([]string, error) {
 			name, err := get(s)
 			if err != nil {
-				if errors.Is(err, ErrParseAsDefault) {
-					return nil, nil
-				}
 				return nil, err
 			}
 			arr, err := fs.GetStringArray(name)
@@ -83,12 +79,13 @@ func PFlagGetReceptor(
 				if _, ok := s.Tag().Default(); !ok {
 					return nil, nil
 				}
+				return arr, nil
 			}
 			if !s.Tag().Split() {
 				return arr, nil
 			}
 			sep := s.Tag().Sep()
-			var res []string
+			res := make([]string, 0, len(arr))
 			for _, item := range arr {
 				parsed, err := ParseStringSlice(item, true, sep)
 				if err != nil {
@@ -124,6 +121,9 @@ func pflagCountSetFunc(
 ) TypedReceptorFunc[int] {
 	return func(s StructField, defaultValue int) error {
 		if name, ok := s.Tag().Name(); ok {
+			if !isCountSupportedKind(s.Kind()) {
+				return Errorf("count tag is not supported for field %s of kind %s", s.Name(), s.Kind())
+			}
 			short, _ := s.Tag().Short()
 			_ = f(name, short, s.Tag().Usage())
 		}
@@ -205,7 +205,7 @@ func PFlagGetConverter(fs *pflag.FlagSet) *DefaultConverter {
 		UintSliceFunc:    fs.GetUintSlice,
 		Float32SliceFunc: fs.GetFloat32Slice,
 		Float64SliceFunc: fs.GetFloat64Slice,
-		StringSliceFunc:  fs.GetStringSlice,
+		StringSliceFunc:  fs.GetStringArray,
 		DurationFunc:     fs.GetDuration,
 		TimeFunc: func(name string) (time.Time, error) {
 			s, err := fs.GetString(name)

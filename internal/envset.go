@@ -45,7 +45,7 @@ func EnvReceptor(
 			attrs := []any{
 				slog.String("field", s.Name()),
 				slog.String("source", info.source),
-				slog.Any("value", v),
+				slog.Any("value", logValue(s, v)),
 			}
 			if info.envVar != "" {
 				attrs = append(attrs, slog.String("env_var", info.envVar))

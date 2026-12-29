@@ -103,6 +103,14 @@ merger := structconfig.NewMerger[T](structconfig.WithLogger(logger))
 // Logs at Debug level when fields are merged/overridden
 ```
 
+> **Security Note**: Debug logging outputs field values in plaintext by default. Tag sensitive fields (such as API keys, passwords, or tokens) with `secret:"true"` to redact their values as `[REDACTED]` in logs:
+>
+> ``` go
+> type T struct {
+>   APIKey string `name:"api_key" secret:"true"`
+> }
+> ```
+
 ## More examples
 
 - [Merger](example_merger_test.go)

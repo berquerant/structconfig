@@ -3,13 +3,14 @@ package internal
 import (
 	"log/slog"
 	"reflect"
+	"time"
 )
 
 // NewMerger returns a new Merger.
 //
-// anyCallback parses "default" tag value and set it.
-// anyEqual reports true if left equals right when kind of arguments are not supported.
-// prefix adds a prefix to "default" tag name.
+// anyCallback parses "default" tag value and sets it for fields routed to Any.
+// anyEqual reports true if left equals right when the field type is routed to Any.
+// prefix adds a prefix to all struct tag keys (e.g. "name", "default", "secret").
 func NewMerger[T any](
 	anyCallback func(StructField, string, func() reflect.Value) error,
 	anyEqual func(left, right any) (bool, error),
@@ -52,13 +53,18 @@ func (m Merger[T]) equal(left, right any) (bool, error) {
 	if lType != rType {
 		return false, nil
 	}
+	if lType == timeTyp {
+		lt, lok := left.(time.Time)
+		rt, rok := right.(time.Time)
+		if lok && rok {
+			return lt.Equal(rt), nil
+		}
+		return false, nil
+	}
 	if IsSupportedKind(lType.Kind()) {
 		return left == right, nil
 	}
-	if lType.Kind() == reflect.Slice && IsSupportedKind(lType.Elem().Kind()) {
-		return reflect.DeepEqual(left, right), nil
-	}
-	if lType == durationTyp || lType == timeTyp {
+	if lType.Kind() == reflect.Slice && isSupportedSliceElemKind(lType.Elem().Kind()) {
 		return reflect.DeepEqual(left, right), nil
 	}
 	if eq := m.anyEqual; eq != nil {
@@ -142,7 +148,7 @@ func (m Merger[T]) Merge(left, right T) (T, error) {
 						"structconfig: merged field",
 						slog.String("field", name),
 						slog.String("source", src.name),
-						slog.Any("value", newVal.Interface()),
+						slog.Any("value", logValue(f, newVal.Interface())),
 					)
 				}
 				break

@@ -13,13 +13,15 @@ const (
 	TagCount   = "count"
 	TagSplit   = "split"
 	TagSep     = "sep"
+	TagSecret  = "secret"
 
 	TagNameIgnored = "-"
 )
 
 // NewTag returns a new [Tag].
-// [Tag] retrieves values of all [TagName], [TagUsage], [TagDefault].
-// prefix adds a prefix to the tag names.
+// [Tag] retrieves values for [TagName], [TagUsage], [TagDefault], [TagShort],
+// [TagCount], [TagSplit], [TagSep], and [TagSecret].
+// prefix adds a prefix to all tag keys.
 func NewTag(t reflect.StructTag, prefix string) *Tag {
 	return &Tag{
 		tag:    t,
@@ -73,6 +75,14 @@ func (t Tag) Sep() string {
 		return v
 	}
 	return ","
+}
+
+func (t Tag) Secret() bool {
+	v, ok := t.tag.Lookup(t.prefix + TagSecret)
+	if !ok {
+		return false
+	}
+	return v == "true" || v == ""
 }
 
 func (t Tag) String() string {

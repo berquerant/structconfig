@@ -12,6 +12,9 @@ type Type struct {
 // prefix is for [Tag].
 func NewType(v any, prefix string) (*Type, error) {
 	t := reflect.TypeOf(v)
+	if t == nil {
+		return nil, JoinErrors(ErrNotStruct, Errorf("cannot accept nil"))
+	}
 	if x := t.Kind(); x != reflect.Struct {
 		return nil, JoinErrors(ErrNotStruct, Errorf("cannot accept type %s", t.Name()))
 	}
@@ -21,17 +24,19 @@ func NewType(v any, prefix string) (*Type, error) {
 	}, nil
 }
 
-// Fields returns the metadata of all fields of the struct.
+// Fields returns the metadata of all exported fields of the struct.
 func (t Type) Fields() []StructField {
-	xs := make([]StructField, t.typ.NumField())
-	for i := range t.typ.NumField() {
-		x := t.typ.Field(i)
-		xs[i] = NewStructField(
+	xs := make([]StructField, 0, t.typ.NumField())
+	for x := range t.typ.Fields() {
+		if !x.IsExported() {
+			continue
+		}
+		xs = append(xs, NewStructField(
 			x.Name,
 			x.Type.Kind(),
 			NewTag(x.Tag, t.prefix),
 			x.Type,
-		)
+		))
 	}
 	return xs
 }

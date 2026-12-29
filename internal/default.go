@@ -27,7 +27,7 @@ func DefaultReceptor(
 				"structconfig: set field",
 				slog.String("field", s.Name()),
 				slog.String("source", "default"),
-				slog.Any("value", v),
+				slog.Any("value", logValue(s, v)),
 			)
 		}
 	}

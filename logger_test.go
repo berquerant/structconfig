@@ -118,3 +118,79 @@ func TestLogger(t *testing.T) {
 		assert.Contains(t, logOutput, "source=right")
 	})
 }
+
+func TestLogger_SecretRedaction(t *testing.T) {
+	type Config struct {
+		Host   string `name:"host" default:"localhost"`
+		APIKey string `name:"api_key" default:"default-secret-val" secret:"true"`
+	}
+
+	t.Run("FromDefault redacts secret field", func(t *testing.T) {
+		var buf bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+		sc := structconfig.New[Config](structconfig.WithLogger(logger))
+
+		var cfg Config
+		assert.NoError(t, sc.FromDefault(&cfg))
+		assert.Equal(t, "default-secret-val", cfg.APIKey)
+
+		out := buf.String()
+		assert.Contains(t, out, "field=Host")
+		assert.Contains(t, out, "value=localhost")
+		assert.Contains(t, out, "field=APIKey")
+		assert.Contains(t, out, "value=[REDACTED]")
+		assert.NotContains(t, out, "default-secret-val")
+	})
+
+	t.Run("FromEnv redacts secret field", func(t *testing.T) {
+		t.Setenv("API_KEY", "env-super-secret")
+		var buf bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+		sc := structconfig.New[Config](structconfig.WithLogger(logger))
+
+		var cfg Config
+		assert.NoError(t, sc.FromEnv(&cfg))
+		assert.Equal(t, "env-super-secret", cfg.APIKey)
+
+		out := buf.String()
+		assert.Contains(t, out, "field=APIKey")
+		assert.Contains(t, out, "value=[REDACTED]")
+		assert.NotContains(t, out, "env-super-secret")
+	})
+
+	t.Run("FromFlags redacts secret field", func(t *testing.T) {
+		fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+		var buf bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+		sc := structconfig.New[Config](structconfig.WithLogger(logger))
+		assert.NoError(t, sc.SetFlags(fs))
+		assert.NoError(t, fs.Parse([]string{"--api_key", "flag-super-secret"}))
+
+		var cfg Config
+		assert.NoError(t, sc.FromFlags(&cfg, fs))
+		assert.Equal(t, "flag-super-secret", cfg.APIKey)
+
+		out := buf.String()
+		assert.Contains(t, out, "field=APIKey")
+		assert.Contains(t, out, "value=[REDACTED]")
+		assert.NotContains(t, out, "flag-super-secret")
+	})
+
+	t.Run("Merger redacts secret field", func(t *testing.T) {
+		var buf bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+		merger := structconfig.NewMerger[Config](structconfig.WithLogger(logger))
+
+		merged, err := merger.Merge(
+			Config{Host: "localhost", APIKey: "default-secret-val"},
+			Config{Host: "localhost", APIKey: "merged-super-secret"},
+		)
+		assert.NoError(t, err)
+		assert.Equal(t, "merged-super-secret", merged.APIKey)
+
+		out := buf.String()
+		assert.Contains(t, out, "field=APIKey")
+		assert.Contains(t, out, "value=[REDACTED]")
+		assert.NotContains(t, out, "merged-super-secret")
+	})
+}

@@ -1,3 +1,6 @@
+// Package structconfig maps default values, environment variables, and
+// command-line flags (via github.com/spf13/pflag) to Go struct fields using
+// struct tags, and merges configuration structs in priority order.
 package structconfig
 
 import (
@@ -14,6 +17,9 @@ const (
 	TagDefault = internal.TagDefault
 	TagShort   = internal.TagShort
 	TagCount   = internal.TagCount
+	TagSplit   = internal.TagSplit
+	TagSep     = internal.TagSep
+	TagSecret  = internal.TagSecret
 )
 
 var (
@@ -53,10 +59,11 @@ type Merger[T any] struct {
 
 // NewMerger returns a new Merger.
 //
-// AnyCallback parses "default" tag value and set it.
-// AnyEqual reports true if left equals right when kind of arguments are not supported.
-// Prefix adds a prefix to "default" tag name.
-// Logger enables structured logging of merge decisions.
+// Supported options:
+//   - [WithAnyCallback]: parses the "default" tag value for fields routed to Any.
+//   - [WithAnyEqual]: reports whether left equals right for fields routed to Any.
+//   - [WithPrefix]: prepends a prefix to all struct tag keys (e.g. "name", "default", "secret").
+//   - [WithLogger]: logs merge decisions at Debug level (fields tagged with secret:"true" are redacted).
 func NewMerger[T any](opt ...Option) *Merger[T] {
 	var c config
 	c.apply(opt...)
@@ -80,10 +87,11 @@ func (m *Merger[T]) Merge(left, right T) (T, error) {
 
 // New returns a new StructConfig.
 //
-// AnyCallback parses "default" tag value and set it.
-// Prefix adds a prefix to "name", "short", "default" and "usage" tag name.
-// EnvPrefix adds a prefix to environment variable names.
-// Logger enables structured logging of config population.
+// Supported options:
+//   - [WithAnyCallback]: parses and sets values for fields routed to Any across FromDefault, FromEnv, and FromFlags.
+//   - [WithPrefix]: prepends a prefix to all struct tag keys ("name", "short", "default", "usage", "count", "split", "sep", "secret").
+//   - [WithEnvPrefix]: prepends a prefix to environment variable names in FromEnv.
+//   - [WithLogger]: logs field population at Debug level (fields tagged with secret:"true" are redacted).
 func New[T any](opt ...Option) *StructConfig[T] {
 	var c config
 	c.apply(opt...)

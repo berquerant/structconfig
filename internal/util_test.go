@@ -247,3 +247,57 @@ func TestParseStringSlice(t *testing.T) {
 		})
 	}
 }
+
+func TestParseNumbers_BitWidthAndOverflow(t *testing.T) {
+	t.Run("int8", func(t *testing.T) {
+		v, err := internal.ParseInt[int8]("127")
+		assert.NoError(t, err)
+		assert.Equal(t, int8(127), v)
+		_, err = internal.ParseInt[int8]("128")
+		assert.Error(t, err)
+		_, err = internal.ParseInt[int8]("-129")
+		assert.Error(t, err)
+	})
+	t.Run("int16", func(t *testing.T) {
+		v, err := internal.ParseInt[int16]("-32768")
+		assert.NoError(t, err)
+		assert.Equal(t, int16(-32768), v)
+		_, err = internal.ParseInt[int16]("32768")
+		assert.Error(t, err)
+	})
+	t.Run("int32", func(t *testing.T) {
+		v, err := internal.ParseInt[int32]("2147483647")
+		assert.NoError(t, err)
+		assert.Equal(t, int32(2147483647), v)
+		_, err = internal.ParseInt[int32]("2147483648")
+		assert.Error(t, err)
+	})
+	t.Run("uint8", func(t *testing.T) {
+		v, err := internal.ParseUint[uint8]("255")
+		assert.NoError(t, err)
+		assert.Equal(t, uint8(255), v)
+		_, err = internal.ParseUint[uint8]("256")
+		assert.Error(t, err)
+	})
+	t.Run("uint16", func(t *testing.T) {
+		v, err := internal.ParseUint[uint16]("65535")
+		assert.NoError(t, err)
+		assert.Equal(t, uint16(65535), v)
+		_, err = internal.ParseUint[uint16]("70000")
+		assert.Error(t, err)
+	})
+	t.Run("uint32", func(t *testing.T) {
+		v, err := internal.ParseUint[uint32]("4294967295")
+		assert.NoError(t, err)
+		assert.Equal(t, uint32(4294967295), v)
+		_, err = internal.ParseUint[uint32]("4294967296")
+		assert.Error(t, err)
+	})
+	t.Run("float32", func(t *testing.T) {
+		v, err := internal.ParseFloat[float32]("3.5")
+		assert.NoError(t, err)
+		assert.Equal(t, float32(3.5), v)
+		_, err = internal.ParseFloat[float32]("1e40")
+		assert.Error(t, err)
+	})
+}

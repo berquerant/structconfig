@@ -15,7 +15,7 @@ import (
 // on the fs and then parsing with [pflag.FlagSet.Parse].
 //
 // In this process, the values to be parsed are those specified with [WithArguments].
-// If none are specified, it uses [os.Args].
+// If none are specified, it uses os.Args[1:].
 func NewConfigWithMerge[T any](
 	sc *StructConfig[T],
 	merger *Merger[T],
@@ -40,8 +40,8 @@ func NewConfigWithMerge[T any](
 			var arguments []string
 			if c.hasArguments {
 				arguments = c.arguments
-			} else {
-				arguments = os.Args
+			} else if len(os.Args) > 1 {
+				arguments = os.Args[1:]
 			}
 			if err := fs.Parse(arguments); err != nil {
 				return nil, err
