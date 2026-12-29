@@ -1,4 +1,4 @@
-.PHONY: default test lint vet fix fix-do generate clean-generated tidy
+.PHONY: default test lint vet fix fix-do tidy
 
 default: lint test
 
@@ -15,12 +15,6 @@ fix:
 
 fix-do:
 	go fix ./...
-
-generate:
-	go generate ./...
-
-clean-generated:
-	find . -name "*_generated.go" -type f -delete
 
 tidy:
 	go mod tidy -v

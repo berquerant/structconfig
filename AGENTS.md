@@ -13,9 +13,9 @@ This document provides guidance for AI agents working on this codebase.
 ```
 .
 ├── structconfig.go                        # Public API: StructConfig[T], Merger[T], New, NewMerger
+├── option.go                              # Functional options: Option, With* helpers
 ├── builder.go                             # Builder[T]: chains multiple config generators with merge
 ├── util.go                                # NewConfigWithMerge: convenience helper (default + env + flags)
-├── structconfig_config_generated.go       # Generated: Option/ConfigBuilder (via goconfig)
 ├── internal/
 │   ├── field.go                           # Receptor interface, StructField, typed sub-interfaces
 │   ├── type.go                            # Type: struct metadata, Fields(), Accept(Receptor)
@@ -32,8 +32,7 @@ This document provides guidance for AI agents working on this codebase.
 │   ├── pflag.go                           # PFlagSetReceptor, PFlagGetReceptor, PFlagGetConverter
 │   ├── merge.go                           # Merger[T]: field-level merge based on default values
 │   ├── error.go                           # Sentinel errors and helpers (JoinErrors, Errorf)
-│   ├── util.go                            # TryParse, ParseInt/Uint/Float, IsSupportedKind
-│   └── structfield_dataclass_generated.go # Generated: StructField data class (via dataclass)
+│   └── util.go                            # TryParse, ParseInt/Uint/Float, IsSupportedKind
 ```
 
 ---
@@ -134,19 +133,6 @@ All other kinds route to the `Any` method. Provide a custom `AnyCallback` (`With
 
 ---
 
-## Code Generation
-
-Two files are auto-generated and **must not be edited by hand**:
-
-| File | Generator | Command |
-|---|---|---|
-| [`structconfig_config_generated.go`](structconfig_config_generated.go) | `github.com/berquerant/goconfig` | `go generate ./...` |
-| [`internal/structfield_dataclass_generated.go`](internal/structfield_dataclass_generated.go) | `github.com/berquerant/dataclass` | `go generate ./...` |
-
-The `//go:generate` directives are in [`structconfig.go`](structconfig.go) and [`internal/field.go`](internal/field.go).
-
----
-
 ## Development Workflow
 
 This project uses `make` ([`Makefile`](Makefile)).
@@ -161,9 +147,6 @@ make test
 # Run go vet
 make vet
 
-# Regenerate generated files
-make generate
-
 # Tidy go.mod
 make tidy
 ```
@@ -173,9 +156,6 @@ Underlying test command: `go test -cover -race ./...`
 ---
 
 ## Key Constraints & Guidelines
-
-### Do not modify generated files
-Files ending in `_generated.go` are managed by `go generate`. Modify the source structs and re-run generation instead.
 
 ### Do not modify test files unless necessary
 Test files (`*_test.go`) should remain unchanged except when a code change makes it strictly necessary to update them.
@@ -203,5 +183,3 @@ When implementing a custom `Get` function:
 | `github.com/spf13/pflag` | CLI flag parsing |
 | `golang.org/x/exp/constraints` | Generic numeric type constraints |
 | `github.com/stretchr/testify` | Test assertions |
-| `github.com/berquerant/goconfig` | Code generation for option builder |
-| `github.com/berquerant/dataclass` | Code generation for value-object structs |
