@@ -1,7 +1,9 @@
+// Package structconfig maps default values, environment variables, and
+// command-line flags (via github.com/spf13/pflag) to Go struct fields using
+// struct tags, and merges configuration structs in priority order.
 package structconfig
 
 import (
-	"log/slog"
 	"reflect"
 
 	"github.com/berquerant/structconfig/internal"
@@ -14,6 +16,8 @@ const (
 	TagDefault = internal.TagDefault
 	TagShort   = internal.TagShort
 	TagCount   = internal.TagCount
+	TagSplit   = internal.TagSplit
+	TagSep     = internal.TagSep
 )
 
 var (
@@ -53,10 +57,10 @@ type Merger[T any] struct {
 
 // NewMerger returns a new Merger.
 //
-// AnyCallback parses "default" tag value and set it.
-// AnyEqual reports true if left equals right when kind of arguments are not supported.
-// Prefix adds a prefix to "default" tag name.
-// Logger enables structured logging of merge decisions.
+// Supported options:
+//   - [WithAnyCallback]: parses the "default" tag value for fields routed to Any.
+//   - [WithAnyEqual]: reports whether left equals right for fields routed to Any.
+//   - [WithPrefix]: prepends a prefix to all struct tag keys (e.g. "name", "default").
 func NewMerger[T any](opt ...Option) *Merger[T] {
 	var c config
 	c.apply(opt...)
@@ -66,7 +70,6 @@ func NewMerger[T any](opt ...Option) *Merger[T] {
 			c.anyCallback,
 			c.anyEqual,
 			c.prefix,
-			c.logger,
 		),
 	}
 }
@@ -80,10 +83,10 @@ func (m *Merger[T]) Merge(left, right T) (T, error) {
 
 // New returns a new StructConfig.
 //
-// AnyCallback parses "default" tag value and set it.
-// Prefix adds a prefix to "name", "short", "default" and "usage" tag name.
-// EnvPrefix adds a prefix to environment variable names.
-// Logger enables structured logging of config population.
+// Supported options:
+//   - [WithAnyCallback]: parses and sets values for fields routed to Any across FromDefault, FromEnv, and FromFlags.
+//   - [WithPrefix]: prepends a prefix to all struct tag keys ("name", "short", "default", "usage", "count", "split", "sep").
+//   - [WithEnvPrefix]: prepends a prefix to environment variable names in FromEnv.
 func New[T any](opt ...Option) *StructConfig[T] {
 	var c config
 	c.apply(opt...)
@@ -92,7 +95,6 @@ func New[T any](opt ...Option) *StructConfig[T] {
 		anyCallback: c.anyCallback,
 		prefix:      c.prefix,
 		envPrefix:   c.envPrefix,
-		logger:      c.logger,
 	}
 }
 
@@ -100,7 +102,6 @@ type StructConfig[T any] struct {
 	anyCallback AnyCallbackFunc
 	prefix      string
 	envPrefix   string
-	logger      *slog.Logger
 }
 
 func (sc StructConfig[T]) newType() (*Type, error) {
@@ -118,7 +119,7 @@ func (sc StructConfig[T]) from(r Receptor) error {
 
 // FromDefault sets "default" tag values to v.
 func (sc StructConfig[T]) FromDefault(v *T) error {
-	r, err := internal.DefaultReceptor(v, sc.anyCallback, sc.logger)
+	r, err := internal.DefaultReceptor(v, sc.anyCallback)
 	if err != nil {
 		return err
 	}
@@ -136,11 +137,10 @@ func (sc StructConfig[T]) FromEnv(v *T, opt ...Option) error {
 	c := config{
 		envPrefix:   sc.envPrefix,
 		anyCallback: sc.anyCallback,
-		logger:      sc.logger,
 	}
 	c.apply(opt...)
 
-	r, err := internal.EnvReceptor(v, c.anyCallback, c.envPrefix, c.logger)
+	r, err := internal.EnvReceptor(v, c.anyCallback, c.envPrefix)
 	if err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func (sc StructConfig[T]) FromEnv(v *T, opt ...Option) error {
 //
 // Flag name is from "name" tag value.
 func (sc StructConfig[T]) FromFlags(v *T, fs *pflag.FlagSet) error {
-	r, err := internal.PFlagGetReceptor(v, fs, sc.anyCallback, sc.logger)
+	r, err := internal.PFlagGetReceptor(v, fs, sc.anyCallback)
 	if err != nil {
 		return err
 	}

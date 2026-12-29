@@ -18,8 +18,9 @@ const (
 )
 
 // NewTag returns a new [Tag].
-// [Tag] retrieves values of all [TagName], [TagUsage], [TagDefault].
-// prefix adds a prefix to the tag names.
+// [Tag] retrieves values for [TagName], [TagUsage], [TagDefault], [TagShort],
+// [TagCount], [TagSplit], and [TagSep].
+// prefix adds a prefix to all tag keys.
 func NewTag(t reflect.StructTag, prefix string) *Tag {
 	return &Tag{
 		tag:    t,

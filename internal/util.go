@@ -34,17 +34,17 @@ func TryParse[S, T any](
 }
 
 func ParseInt[T constraints.Signed](s string) (T, error) {
-	v, err := strconv.ParseInt(s, 10, 64)
+	v, err := strconv.ParseInt(s, 10, reflect.TypeFor[T]().Bits())
 	return T(v), err
 }
 
 func ParseUint[T constraints.Unsigned](s string) (T, error) {
-	v, err := strconv.ParseUint(s, 10, 64)
+	v, err := strconv.ParseUint(s, 10, reflect.TypeFor[T]().Bits())
 	return T(v), err
 }
 
 func ParseFloat[T constraints.Float](s string) (T, error) {
-	v, err := strconv.ParseFloat(s, 64)
+	v, err := strconv.ParseFloat(s, reflect.TypeFor[T]().Bits())
 	return T(v), err
 }
 
@@ -95,6 +95,29 @@ func ParseStringSlice(s string, split bool, sep string) ([]string, error) {
 	return strings.Split(s, sep), nil
 }
 
+func isCountSupportedKind(k reflect.Kind) bool {
+	switch k {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return true
+	default:
+		return false
+	}
+}
+
+func isSupportedSliceElemKind(k reflect.Kind) bool {
+	switch k {
+	case reflect.Bool,
+		reflect.Int, reflect.Int32, reflect.Int64,
+		reflect.Uint,
+		reflect.Float32, reflect.Float64,
+		reflect.String:
+		return true
+	default:
+		return false
+	}
+}
+
 func IsSupportedKind(k reflect.Kind) bool {
 	switch k {
 	case reflect.Bool,
@@ -113,5 +136,5 @@ type Unsigned interface {
 }
 
 type Supported interface {
-	~bool | constraints.Signed | Unsigned | ~string
+	~bool | constraints.Signed | Unsigned | constraints.Float | ~string
 }

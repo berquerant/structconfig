@@ -2,6 +2,7 @@ package structconfig_test
 
 import (
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -247,5 +248,162 @@ func TestStructConfig_WithEnvPrefix(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, 7000, got.Port)         // flag overrides env
 		assert.Equal(t, "app.local", got.Host) // from MY_APP_HOST
+	})
+}
+
+func TestStructConfig_BoundaryAndSafety(t *testing.T) {
+	t.Run("nil and non-struct errors without panic", func(t *testing.T) {
+		_, err := structconfig.NewType(nil, "")
+		assert.ErrorIs(t, err, structconfig.ErrNotStruct)
+		assert.ErrorIs(t, err, structconfig.ErrStructConfig)
+
+		_, err = structconfig.NewType(123, "")
+		assert.ErrorIs(t, err, structconfig.ErrNotStruct)
+
+		type Cfg struct {
+			Port int `name:"port" default:"8080"`
+		}
+		sc := structconfig.New[Cfg]()
+		var nilPtr *Cfg
+		assert.ErrorIs(t, sc.FromDefault(nilPtr), structconfig.ErrNotStructPointer)
+		assert.ErrorIs(t, sc.FromEnv(nilPtr), structconfig.ErrNotStructPointer)
+		fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+		assert.NoError(t, sc.SetFlags(fs))
+		assert.NoError(t, fs.Parse(nil))
+		assert.ErrorIs(t, sc.FromFlags(nilPtr, fs), structconfig.ErrNotStructPointer)
+	})
+
+	t.Run("tagged unexported fields are ignored without panic", func(t *testing.T) {
+		type Cfg struct {
+			Port   int    `name:"port" default:"8080"`
+			hidden string `name:"hidden" default:"secret"`
+		}
+		sc := structconfig.New[Cfg]()
+		merger := structconfig.NewMerger[Cfg]()
+		fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+
+		got, err := structconfig.NewConfigWithMerge(
+			sc,
+			merger,
+			fs,
+			structconfig.WithArguments([]string{"--port", "9090"}),
+		)
+		assert.NoError(t, err)
+		assert.Equal(t, 9090, got.Port)
+		assert.Equal(t, "", got.hidden)
+	})
+
+	t.Run("string slice split does not double-split default or clobber env on empty default", func(t *testing.T) {
+		type Cfg struct {
+			Quoted []string `name:"quoted" default:"\"a,b\",c" split:"true"`
+			Empty  []string `name:"empty" default:"" split:"true"`
+		}
+		t.Setenv("EMPTY", "x,y")
+
+		sc := structconfig.New[Cfg]()
+		merger := structconfig.NewMerger[Cfg]()
+		fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+
+		got, err := structconfig.NewConfigWithMerge(
+			sc,
+			merger,
+			fs,
+			structconfig.WithArguments([]string{}),
+		)
+		assert.NoError(t, err)
+		assert.Equal(t, []string{"a,b", "c"}, got.Quoted)
+		assert.Equal(t, []string{"x", "y"}, got.Empty)
+	})
+
+	t.Run("NewConfigWithMerge without WithArguments uses os.Args[1:]", func(t *testing.T) {
+		type Cfg struct {
+			Port int `name:"port" default:"8080"`
+		}
+		origArgs := os.Args
+		defer func() { os.Args = origArgs }()
+		os.Args = []string{"myprog", "--port", "9999", "posarg"}
+
+		sc := structconfig.New[Cfg]()
+		merger := structconfig.NewMerger[Cfg]()
+		fs := pflag.NewFlagSet("myprog", pflag.ContinueOnError)
+		fs.SetInterspersed(false)
+
+		got, err := structconfig.NewConfigWithMerge(sc, merger, fs)
+		assert.NoError(t, err)
+		assert.Equal(t, 9999, got.Port)
+		assert.Equal(t, []string{"posarg"}, fs.Args())
+	})
+}
+
+func TestStructConfig_AllNumericWidthsAndHelpers(t *testing.T) {
+	type Numbers struct {
+		I8  int8    `name:"i8" default:"-8"`
+		I16 int16   `name:"i16" default:"-16"`
+		I32 int32   `name:"i32" default:"-32"`
+		I64 int64   `name:"i64" default:"-64"`
+		U8  uint8   `name:"u8" default:"8"`
+		U16 uint16  `name:"u16" default:"16"`
+		U32 uint32  `name:"u32" default:"32"`
+		U64 uint64  `name:"u64" default:"64"`
+		F32 float32 `name:"f32" default:"1.5"`
+		F64 float64 `name:"f64" default:"2.5"`
+	}
+
+	sc := structconfig.New[Numbers]()
+
+	t.Run("FromDefault", func(t *testing.T) {
+		var got Numbers
+		assert.NoError(t, sc.FromDefault(&got))
+		assert.Equal(t, Numbers{
+			I8: -8, I16: -16, I32: -32, I64: -64,
+			U8: 8, U16: 16, U32: 32, U64: 64,
+			F32: 1.5, F64: 2.5,
+		}, got)
+	})
+
+	t.Run("FromEnv", func(t *testing.T) {
+		t.Setenv("I8", "127")
+		t.Setenv("I16", "32767")
+		t.Setenv("I32", "2147483647")
+		t.Setenv("I64", "9223372036854775807")
+		t.Setenv("U8", "255")
+		t.Setenv("U16", "65535")
+		t.Setenv("U32", "4294967295")
+		t.Setenv("U64", "18446744073709551615")
+		t.Setenv("F32", "3.25")
+		t.Setenv("F64", "6.75")
+
+		var got Numbers
+		assert.NoError(t, sc.FromEnv(&got))
+		assert.Equal(t, Numbers{
+			I8: 127, I16: 32767, I32: 2147483647, I64: 9223372036854775807,
+			U8: 255, U16: 65535, U32: 4294967295, U64: 18446744073709551615,
+			F32: 3.25, F64: 6.75,
+		}, got)
+	})
+
+	t.Run("FromFlags", func(t *testing.T) {
+		fs := pflag.NewFlagSet("nums", pflag.ContinueOnError)
+		assert.NoError(t, sc.SetFlags(fs))
+		assert.NoError(t, fs.Parse([]string{
+			"--i8", "1", "--i16", "2", "--i32", "3", "--i64", "4",
+			"--u8", "5", "--u16", "6", "--u32", "7", "--u64", "8",
+			"--f32", "9.5", "--f64", "10.5",
+		}))
+
+		var got Numbers
+		assert.NoError(t, sc.FromFlags(&got, fs))
+		assert.Equal(t, Numbers{
+			I8: 1, I16: 2, I32: 3, I64: 4,
+			U8: 5, U16: 6, U32: 7, U64: 8,
+			F32: 9.5, F64: 10.5,
+		}, got)
+	})
+
+	t.Run("IsSupportedKind and Tag constants", func(t *testing.T) {
+		assert.True(t, structconfig.IsSupportedKind(reflect.Float64))
+		assert.False(t, structconfig.IsSupportedKind(reflect.Struct))
+		assert.Equal(t, "split", structconfig.TagSplit)
+		assert.Equal(t, "sep", structconfig.TagSep)
 	})
 }
