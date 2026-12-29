@@ -1,7 +1,5 @@
 package structconfig
 
-import "log/slog"
-
 type config struct {
 	anyCallback  AnyCallbackFunc
 	anyEqual     AnyEqualFunc
@@ -9,7 +7,6 @@ type config struct {
 	envPrefix    string
 	arguments    []string
 	hasArguments bool
-	logger       *slog.Logger
 }
 
 func (c *config) apply(opt ...Option) {
@@ -41,7 +38,7 @@ func WithAnyEqual(v AnyEqualFunc) Option {
 }
 
 // WithPrefix prepends v to all struct tag keys (such as "name", "default",
-// "usage", "short", "count", "split", "sep", and "secret").
+// "usage", "short", "count", "split", and "sep").
 // Applies to [New] and [NewMerger].
 func WithPrefix(v string) Option {
 	return func(c *config) {
@@ -64,16 +61,5 @@ func WithArguments(v []string) Option {
 	return func(c *config) {
 		c.arguments = v
 		c.hasArguments = true
-	}
-}
-
-// WithLogger sets a *slog.Logger to log field population and merge decisions at Debug level.
-// Applies to [New], [StructConfig.FromEnv], [NewMerger], and [NewConfigWithMerge] (env step).
-//
-// Security note: Debug logs emit field values in plaintext unless the field is
-// tagged with `secret:"true"`, which redacts the logged value as "[REDACTED]".
-func WithLogger(v *slog.Logger) Option {
-	return func(c *config) {
-		c.logger = v
 	}
 }

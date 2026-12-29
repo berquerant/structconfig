@@ -66,7 +66,6 @@ func TestMerger(t *testing.T) {
 		callback,
 		eq,
 		"",
-		nil,
 	)
 
 	for _, tc := range []struct {
@@ -171,7 +170,7 @@ func TestMerger_TimeEqualAndByteSliceAnyEqual(t *testing.T) {
 		type Cfg struct {
 			At time.Time `name:"at" default:"2026-08-15T12:00:00Z"`
 		}
-		m := internal.NewMerger[Cfg](nil, nil, "", nil)
+		m := internal.NewMerger[Cfg](nil, nil, "")
 		jst := time.FixedZone("JST", 9*3600)
 		sameInstantJST := time.Date(2026, 8, 15, 21, 0, 0, 0, jst)
 		leftCustom := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -196,7 +195,7 @@ func TestMerger_TimeEqualAndByteSliceAnyEqual(t *testing.T) {
 			return bytes.EqualFold(a.([]byte), b.([]byte)), nil
 		}
 
-		m := internal.NewMerger[Cfg](cb, eq, "", nil)
+		m := internal.NewMerger[Cfg](cb, eq, "")
 		// right is "DEF", which matches default "def" under case-insensitive anyEqual -> left wins
 		got, err := m.Merge(Cfg{Data: []byte("left")}, Cfg{Data: []byte("DEF")})
 		assert.NoError(t, err)

@@ -95,15 +95,6 @@ func ParseStringSlice(s string, split bool, sep string) ([]string, error) {
 	return strings.Split(s, sep), nil
 }
 
-const redactedValue = "[REDACTED]"
-
-func logValue(s StructField, v any) any {
-	if s.Tag() != nil && s.Tag().Secret() {
-		return redactedValue
-	}
-	return v
-}
-
 func isCountSupportedKind(k reflect.Kind) bool {
 	switch k {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,

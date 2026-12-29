@@ -50,7 +50,6 @@ func TestDefaultReceptor(t *testing.T) {
 			fv().Set(reflect.ValueOf(cv))
 			return nil
 		},
-		nil,
 	)
 	assert.Nil(t, err)
 

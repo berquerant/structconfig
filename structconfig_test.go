@@ -405,6 +405,5 @@ func TestStructConfig_AllNumericWidthsAndHelpers(t *testing.T) {
 		assert.False(t, structconfig.IsSupportedKind(reflect.Struct))
 		assert.Equal(t, "split", structconfig.TagSplit)
 		assert.Equal(t, "sep", structconfig.TagSep)
-		assert.Equal(t, "secret", structconfig.TagSecret)
 	})
 }

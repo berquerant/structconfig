@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"log/slog"
 	"reflect"
 	"time"
 )
@@ -10,18 +9,16 @@ import (
 //
 // anyCallback parses "default" tag value and sets it for fields routed to Any.
 // anyEqual reports true if left equals right when the field type is routed to Any.
-// prefix adds a prefix to all struct tag keys (e.g. "name", "default", "secret").
+// prefix adds a prefix to all struct tag keys (e.g. "name", "default").
 func NewMerger[T any](
 	anyCallback func(StructField, string, func() reflect.Value) error,
 	anyEqual func(left, right any) (bool, error),
 	prefix string,
-	logger *slog.Logger,
 ) *Merger[T] {
 	return &Merger[T]{
 		anyCallback: anyCallback,
 		anyEqual:    anyEqual,
 		prefix:      prefix,
-		logger:      logger,
 	}
 }
 
@@ -29,11 +26,10 @@ type Merger[T any] struct {
 	anyCallback func(StructField, string, func() reflect.Value) error
 	anyEqual    func(left, right any) (bool, error)
 	prefix      string
-	logger      *slog.Logger
 }
 
 func (m Merger[T]) newReceptor(ptr *T) (*PairsReceptor, error) {
-	return DefaultReceptor(ptr, m.anyCallback, nil)
+	return DefaultReceptor(ptr, m.anyCallback)
 }
 
 func (m Merger[T]) getType() (*Type, error) {
@@ -143,14 +139,6 @@ func (m Merger[T]) Merge(left, right T) (T, error) {
 			}
 			if selected {
 				fv.Set(newVal)
-				if m.logger != nil {
-					m.logger.Debug(
-						"structconfig: merged field",
-						slog.String("field", name),
-						slog.String("source", src.name),
-						slog.Any("value", logValue(f, newVal.Interface())),
-					)
-				}
 				break
 			}
 		}

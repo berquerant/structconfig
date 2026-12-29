@@ -90,27 +90,6 @@ if err := sc.FromFlags(&got, fs); err != nil {
 // got.I == 100
 ```
 
-## Structured Logging
-
-You can pass a `*slog.Logger` to log configuration loading and merge decisions at **Debug** level:
-
-``` go
-logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
-sc := structconfig.New[T](structconfig.WithLogger(logger))
-// Logs at Debug level when values are set from default, env, or flag
-
-merger := structconfig.NewMerger[T](structconfig.WithLogger(logger))
-// Logs at Debug level when fields are merged/overridden
-```
-
-> **Security Note**: Debug logging outputs field values in plaintext by default. Tag sensitive fields (such as API keys, passwords, or tokens) with `secret:"true"` to redact their values as `[REDACTED]` in logs:
->
-> ``` go
-> type T struct {
->   APIKey string `name:"api_key" secret:"true"`
-> }
-> ```
-
 ## More examples
 
 - [Merger](example_merger_test.go)

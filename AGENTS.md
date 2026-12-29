@@ -19,7 +19,7 @@ This document provides guidance for AI agents working on this codebase.
 ├── internal/
 │   ├── field.go                           # Receptor interface, StructField, typed sub-interfaces
 │   ├── type.go                            # Type: struct metadata, Fields(), Accept(Receptor)
-│   ├── tag.go                             # Tag: parses name/default/usage/short/count/split/sep/secret tags
+│   ├── tag.go                             # Tag: parses name/default/usage/short/count/split/sep tags
 │   ├── switch.go                          # Switch/Call: dispatches StructField to correct Receptor method
 │   ├── pair.go                            # ParsePair, PairsReceptor, PairsSynthReceptor
 │   ├── typed.go                           # TypedReceptor interface, DefaultTypedReceptor
@@ -44,7 +44,7 @@ The library is built around a **Visitor pattern** and a **pipeline of three role
 ### 1. Reflection & Metadata Layer
 
 - [`internal/type.go`](internal/type.go) — `Type` wraps a `reflect.Type` for a struct. `Type.Fields()` returns a `[]StructField`, each holding the field name, `reflect.Kind`, and parsed `Tag`.
-- [`internal/tag.go`](internal/tag.go) — `Tag` reads the eight supported struct tags: `name`, `default`, `usage`, `short`, `count`, `split`, `sep`, `secret`. An optional `prefix` can be prepended to all tag keys (set via `WithPrefix`).
+- [`internal/tag.go`](internal/tag.go) — `Tag` reads the seven supported struct tags: `name`, `default`, `usage`, `short`, `count`, `split`, `sep`. An optional `prefix` can be prepended to all tag keys (set via `WithPrefix`).
 - [`internal/field.go`](internal/field.go) — Defines the `Receptor` interface (the Visitor) and its sub-interfaces (`BoolReceptor`, `IntReceptor`, etc.).
 
 ### 2. Dispatch Layer (Visitor routing)
@@ -91,7 +91,6 @@ User's struct T (with tags)
     ├── Get(StructField)  →  raw string value (tag / env / flag)
     ├── Convert(string)   →  typed value
     └── Set(field, value) →  reflect.Value.Set*(...)
-                                   + optional slog.Logger callback
 
   Multiple populated *T values
         │
@@ -115,7 +114,6 @@ User's struct T (with tags)
 | `count:"true"` | Flag that counts the number of times it is provided (e.g. `-v`, `-vv`). |
 | `split:"true"` | Split `[]string` values with a separator (default `false`). |
 | `sep:"<char>"` | Separator string for `[]string` when `split:"true"` (default `,`). |
-| `secret:"true"` | Redact field value as `[REDACTED]` in Debug logs emitted via `WithLogger`. |
 
 A `prefix` option (`WithPrefix`) prepends a string to all tag key names, enabling namespaced tags.
 
@@ -178,9 +176,6 @@ Structural validation errors (`ErrNotStruct`, `ErrNotStructPointer`) and `count`
 When implementing a custom `Get` function:
 - Return `ErrSkipParse` to skip the field entirely (no set, no error).
 - Return `ErrParseAsDefault` to use the zero value of the target type as the parsed value (triggers `callback` with zero value).
-
-### Logger is always optional
-`*slog.Logger` is passed around and always guarded with `if logger != nil`. Never assume it is non-nil.
 
 ---
 

@@ -20,9 +20,6 @@ func TestTag(t *testing.T) {
 		T8 []string `name:"t8" split:"true" sep:";"`
 		T9 []string `name:"t9" split:"false"`
 		T10 []string `name:"t10"`
-		T11 string   `name:"t11" secret:"true"`
-		T12 string   `name:"t12" secret:"false"`
-		T13 string   `aname:"t13" asecret:"true"`
 	}
 
 	v := reflect.TypeFor[A]()
@@ -90,18 +87,5 @@ func TestTag(t *testing.T) {
 		x := internal.NewTag(v.Field(9).Tag, "")
 		assert.False(t, x.Split())
 		assert.Equal(t, ",", x.Sep())
-		assert.False(t, x.Secret())
-	})
-	t.Run("T11", func(t *testing.T) {
-		x := internal.NewTag(v.Field(10).Tag, "")
-		assert.True(t, x.Secret())
-	})
-	t.Run("T12", func(t *testing.T) {
-		x := internal.NewTag(v.Field(11).Tag, "")
-		assert.False(t, x.Secret())
-	})
-	t.Run("T13", func(t *testing.T) {
-		x := internal.NewTag(v.Field(12).Tag, "a")
-		assert.True(t, x.Secret())
 	})
 }

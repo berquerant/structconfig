@@ -67,7 +67,6 @@ func TestEnvReceptor(t *testing.T) {
 			return nil
 		},
 		"",
-		nil,
 	)
 
 	assert.Nil(t, err)
@@ -104,7 +103,6 @@ func TestEnvReceptor_WithPrefix(t *testing.T) {
 		&got,
 		nil,
 		"my_app_",
-		nil,
 	)
 	assert.Nil(t, err)
 

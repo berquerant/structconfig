@@ -171,7 +171,6 @@ func TestPFlagReceptor(t *testing.T) {
 						fv().Set(reflect.ValueOf(CustomStruct{Name: v}))
 						return nil
 					},
-					nil,
 				)
 				assert.Nil(t, err)
 
@@ -204,7 +203,7 @@ func TestPFlagGetReceptor_PreservesIgnoredAndUnexportedFields(t *testing.T) {
 		IgnoredSl: []string{"x"},
 		hidden:    "secret",
 	}
-	r, err := internal.PFlagGetReceptor(&got, fs, nil, nil)
+	r, err := internal.PFlagGetReceptor(&got, fs, nil)
 	assert.NoError(t, err)
 	assert.NoError(t, typ.Accept(r))
 
@@ -229,7 +228,7 @@ func TestCountTag_TypesAndErrors(t *testing.T) {
 		assert.NoError(t, fs.Parse([]string{"-i", "-i", "-u", "-u", "-u", "-b"}))
 
 		var got T
-		r, err := internal.PFlagGetReceptor(&got, fs, nil, nil)
+		r, err := internal.PFlagGetReceptor(&got, fs, nil)
 		assert.NoError(t, err)
 		assert.NoError(t, typ.Accept(r))
 		assert.Equal(t, 2, got.VInt)
@@ -242,7 +241,7 @@ func TestCountTag_TypesAndErrors(t *testing.T) {
 			V uint8 `name:"v" default:"5" count:"true"`
 		}
 		var good GoodUint
-		r, err := internal.DefaultReceptor(&good, nil, nil)
+		r, err := internal.DefaultReceptor(&good, nil)
 		assert.NoError(t, err)
 		typ, err := internal.NewType(good, "")
 		assert.NoError(t, err)
@@ -253,7 +252,7 @@ func TestCountTag_TypesAndErrors(t *testing.T) {
 			V uint `name:"v" default:"-1" count:"true"`
 		}
 		var neg NegUint
-		r, err = internal.DefaultReceptor(&neg, nil, nil)
+		r, err = internal.DefaultReceptor(&neg, nil)
 		assert.NoError(t, err)
 		typ, err = internal.NewType(neg, "")
 		assert.NoError(t, err)
@@ -264,7 +263,7 @@ func TestCountTag_TypesAndErrors(t *testing.T) {
 			V int8 `name:"v" default:"200" count:"true"`
 		}
 		var ov OverflowInt8
-		r, err = internal.DefaultReceptor(&ov, nil, nil)
+		r, err = internal.DefaultReceptor(&ov, nil)
 		assert.NoError(t, err)
 		typ, err = internal.NewType(ov, "")
 		assert.NoError(t, err)
@@ -284,7 +283,7 @@ func TestCountTag_TypesAndErrors(t *testing.T) {
 		err = typ.Accept(internal.PFlagSetReceptor(fs))
 		assert.ErrorIs(t, err, internal.ErrStructConfig)
 
-		r, err := internal.DefaultReceptor(&b, nil, nil)
+		r, err := internal.DefaultReceptor(&b, nil)
 		assert.NoError(t, err)
 		err = typ.Accept(r)
 		assert.ErrorIs(t, err, internal.ErrStructConfig)
