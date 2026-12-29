@@ -47,18 +47,6 @@ type (
 func IsSupportedKind(k reflect.Kind) bool         { return internal.IsSupportedKind(k) }
 func NewType(v any, prefix string) (*Type, error) { return internal.NewType(v, prefix) }
 
-//go:generate go tool goconfig -configOption Option -option -output structconfig_config_generated.go -field "AnyCallback AnyCallbackFunc|AnyEqual AnyEqualFunc|Prefix string|EnvPrefix string|Arguments []string|Logger *slog.Logger"
-
-func newDefaultConfigBuilder() *ConfigBuilder {
-	return NewConfigBuilder().
-		AnyCallback(nil).
-		AnyEqual(nil).
-		Prefix("").
-		EnvPrefix("").
-		Arguments(nil).
-		Logger(nil)
-}
-
 type Merger[T any] struct {
 	*internal.Merger[T]
 }
@@ -70,15 +58,15 @@ type Merger[T any] struct {
 // Prefix adds a prefix to "default" tag name.
 // Logger enables structured logging of merge decisions.
 func NewMerger[T any](opt ...Option) *Merger[T] {
-	c := newDefaultConfigBuilder().Build()
-	c.Apply(opt...)
+	var c config
+	c.apply(opt...)
 
 	return &Merger[T]{
 		internal.NewMerger[T](
-			c.AnyCallback.Get(),
-			c.AnyEqual.Get(),
-			c.Prefix.Get(),
-			c.Logger.Get(),
+			c.anyCallback,
+			c.anyEqual,
+			c.prefix,
+			c.logger,
 		),
 	}
 }
@@ -97,14 +85,14 @@ func (m *Merger[T]) Merge(left, right T) (T, error) {
 // EnvPrefix adds a prefix to environment variable names.
 // Logger enables structured logging of config population.
 func New[T any](opt ...Option) *StructConfig[T] {
-	c := newDefaultConfigBuilder().Build()
-	c.Apply(opt...)
+	var c config
+	c.apply(opt...)
 
 	return &StructConfig[T]{
-		anyCallback: c.AnyCallback.Get(),
-		prefix:      c.Prefix.Get(),
-		envPrefix:   c.EnvPrefix.Get(),
-		logger:      c.Logger.Get(),
+		anyCallback: c.anyCallback,
+		prefix:      c.prefix,
+		envPrefix:   c.envPrefix,
+		logger:      c.logger,
 	}
 }
 
@@ -145,14 +133,14 @@ func (sc StructConfig[T]) FromDefault(v *T) error {
 //
 // All '.' and '-' will be replaced with '_', making it all uppercase.
 func (sc StructConfig[T]) FromEnv(v *T, opt ...Option) error {
-	c := newDefaultConfigBuilder().
-		EnvPrefix(sc.envPrefix).
-		AnyCallback(sc.anyCallback).
-		Logger(sc.logger).
-		Build()
-	c.Apply(opt...)
+	c := config{
+		envPrefix:   sc.envPrefix,
+		anyCallback: sc.anyCallback,
+		logger:      sc.logger,
+	}
+	c.apply(opt...)
 
-	r, err := internal.EnvReceptor(v, c.AnyCallback.Get(), c.EnvPrefix.Get(), c.Logger.Get())
+	r, err := internal.EnvReceptor(v, c.anyCallback, c.envPrefix, c.logger)
 	if err != nil {
 		return err
 	}

@@ -22,8 +22,8 @@ func NewConfigWithMerge[T any](
 	fs *pflag.FlagSet,
 	opt ...Option,
 ) (*T, error) {
-	c := newDefaultConfigBuilder().Build()
-	c.Apply(opt...)
+	var c config
+	c.apply(opt...)
 
 	return NewBuilder(sc, merger).
 		Add(func(sc *StructConfig[T]) (*T, error) {
@@ -38,8 +38,8 @@ func NewConfigWithMerge[T any](
 				return nil, err
 			}
 			var arguments []string
-			if c.Arguments.IsModified() {
-				arguments = c.Arguments.Get()
+			if c.hasArguments {
+				arguments = c.arguments
 			} else {
 				arguments = os.Args
 			}
